@@ -1,0 +1,12 @@
+# YAML support depends on the installed TFS 2018 update.
+trigger:
+- main
+
+pool:
+  name: Default
+
+steps:
+- powershell: |
+    Write-Host "Building Fabrikam sample application"
+    Get-ChildItem -Recurse
+  displayName: "Sample build"

@@ -1,0 +1,23 @@
+# Copilot/SpecStory and editor-local state
+.specstory/
+.vscode/
+
+# Local TFVC workspace metadata
+/$tf/
+
+# Environment-specific configuration (copy the example to use locally).
+
+# Generated inventory and migration reports
+/inventory/tfs-*-inventory-*
+/migration/tfs-workitem-to-github-*
+
+# Local environment and temporary files
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.bak
+*.swp
+Thumbs.db
+Desktop.ini

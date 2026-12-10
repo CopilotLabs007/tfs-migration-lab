@@ -1,0 +1,1 @@
+# Fabrikam Web Sample`n`nSample Git repository for TFS 2018 migration exercises.`n
