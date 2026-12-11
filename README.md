@@ -108,6 +108,98 @@ owner. The script adds TFS work-item details, relations, and available history t
 GitHub issues, applies migration/type labels, and skips work items already marked
 as migrated. Each run writes timestamped CSV and JSON results under `migration/`.
 
+## Inventory and migrate TFS Git permissions to GitHub
+
+The permission scripts cover **TFS Git repository ACLs only**. They do not migrate
+collection/project security settings, TFVC permissions, branch-specific ACLs,
+ADO permissions, or change GitHub organization-wide base permissions. The inventory
+maps TFS Read to GitHub Read (`pull`), check-in/contribute to Write (`push`), and
+branch/permission management to Admin. Denied bits are removed from each ACE's
+allowed mask before classifying it.
+
+Run either inventory script; both write timestamped CSV and JSON files in `inventory/`.
+The PowerShell version uses the Windows identity configured for the TFS connection:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\inventory\11-Get-GitPermissionInventory.ps1'
+```
+
+The Python version uses a TFS Personal Access Token and Python's standard library
+(no extra packages). If `TFS_PAT` is not set, it prompts for the token without
+echoing it:
+
+```powershell
+python .\inventory\11-get_git_permission_inventory.py
+```
+
+The collection URL defaults to `DEFAULT_COLLECTION_URL` near the top of the Python
+script and can be overridden with `--collection-url`. Keep the default aligned with
+`ServerUrl` and `CollectionName` in `config/lab-config.ps1`. Alternatively, set
+`TFS_PAT` in the current PowerShell session before running it.
+
+Review the inventory before migration. In particular, verify group membership
+expansion and prepare two mapping CSVs:
+
+- Repository map: `Project Name,Source Repository,Repository Name` for per-repository
+  mappings, or `Project Name,Repository Name` as a project-wide fallback. The last
+  column is the destination GitHub repository name within the organization. Exact
+  project/repository mappings take precedence over project-wide mappings.
+- Identity map: `TfsIdentity,GitHubLogin` (exact TFS member display name to GitHub
+  username; use one row per member).
+
+The GitHub migration script only calls GitHub. It creates/reuses organization teams,
+adds mapped members, and assigns the strongest discovered permission for each
+team/repository pair. It never writes to TFS or Azure DevOps and does not change
+organization base permissions. It defaults to a no-write preview; apply changes only
+after reviewing it:
+
+```powershell
+$env:GH_TOKEN = 'YOUR_GITHUB_TOKEN' # or authenticate with gh auth login
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\migration\12-Migrate-GitPermissions-To-GitHub.ps1' `
+  -DiscoveryCsv '.\inventory\tfs-git-permission-inventory-YYYYMMDD-HHMMSS.csv' `
+  -RepositoryMapCsv '.\repository-map.csv' `
+  -IdentityMapCsv '.\identity-map.csv' `
+  -Organization 'YOUR_GITHUB_ORG'
+
+# Execute the same reviewed inputs by adding -Apply:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\migration\12-Migrate-GitPermissions-To-GitHub.ps1' `
+  -DiscoveryCsv '.\inventory\tfs-git-permission-inventory-YYYYMMDD-HHMMSS.csv' `
+  -RepositoryMapCsv '.\repository-map.csv' `
+  -IdentityMapCsv '.\identity-map.csv' `
+  -Organization 'YOUR_GITHUB_ORG' -Apply
+```
+
+For `-Apply`, authenticate `gh` with permissions to manage organization teams,
+team memberships, and repository access. Unmapped or empty TFS memberships stop
+preflight before GitHub writes. GitHub changes are idempotent and can be re-run;
+the account needs suitable organization/repository administration permissions.
+
+For a consolidated discovery-and-migration pass, use
+`13-Migrate-Users-Groups-Permissions-To-GitHub.ps1`. It inventories TFS users,
+teams/groups, and Git permissions, separates direct user repository access from team
+permissions, and creates GitHub teams and memberships in one preview/apply workflow:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\migration\13-Migrate-Users-Groups-Permissions-To-GitHub.ps1' `
+  -DiscoverFirst `
+  -RepositoryMapCsv '.\migration\repository-map.example.csv' `
+  -IdentityMapCsv '.\migration\identity-map.example.csv' `
+  -TeamMapCsv '.\migration\team-map.example.csv' `
+  -Organization 'YOUR_GITHUB_ORG'
+
+# Add -Apply only after reviewing the generated migration plan.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\migration\13-Migrate-Users-Groups-Permissions-To-GitHub.ps1' `
+  -DiscoverFirst `
+  -RepositoryMapCsv '.\migration\repository-map.example.csv' `
+  -IdentityMapCsv '.\migration\identity-map.example.csv' `
+  -TeamMapCsv '.\migration\team-map.example.csv' `
+  -Organization 'YOUR_GITHUB_ORG' -Apply
+```
+
+The consolidated script writes timestamped plan and result files under
+`migration/mappings/`. Use copies of the example mapping CSVs and replace every
+placeholder GitHub login and repository name before `-Apply`.
+
 ## Script 01 only
 
 If you want to start incrementally, run Script 01 first. It creates:

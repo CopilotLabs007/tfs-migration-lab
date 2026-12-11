@@ -6,8 +6,8 @@ $Config = @{
     ServerUrl       = "http://tfs2018:8080/tfs"
     CollectionName  = "DefaultCollection"
 
-    # TFS 2018 Update 2/3 = 4.1; RTW/Update 1 = 4.0
-    ApiVersion      = "4.1"
+    # TFS 2018 REST API compatibility version.
+    ApiVersion      = "3.0"
 
     TfvcProject     = "Fabrikam-TFVC"
     GitProject      = "Fabrikam-Git"
